@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Microsoft Fabric — Capacity Planner</title>
+<style>
+
+:root {
+  --bg-body: #eef2f7; --bg-canvas: white; --text-main: #0f172a; --text-sub: #64748b;
+  --border-light: #e2e8f0; --bg-btn: white; --btn-border: #e2e8f0; --btn-border-hover: #3b82f6;
+  --bg-layer-sec: #faf5ff; --border-sec: #c084fc; --text-sec: #7e22ce;
+  --bg-layer-wl: #eff8ff; --border-wl: #3b82f6; --text-wl: #1d4ed8;
+  --bg-layer-ol: #eff8ff; --border-ol: #0078d4; --text-ol: #0050a3;
+  --bg-layer-src: #f8fafc; --border-src: #94a3b8; --text-src: #475569;
+  --bg-wb: white; --wb-border: currentColor;
+}
+
+body { background: var(--bg-body); color: var(--text-main); transition: background 0.3s; }
+.canvas { background: var(--bg-canvas); transition: background 0.3s; }
+.title { color: var(--text-main); }
+.subtitle { color: var(--text-sub); }
+.cap-btn { background: var(--bg-btn); border-color: var(--btn-border); color: var(--text-sub); }
+.cap-btn:hover { border-color: var(--btn-border-hover); }
+.cap-stat .l { color: var(--text-sub); }
+.cap-divider { background: var(--border-light); }
+.sec { background: var(--bg-layer-sec); border-color: var(--border-sec); }
+.sec .lbl { color: var(--text-sec); }
+.sec-item { background: var(--bg-wb); }
+.wl { background: var(--bg-layer-wl); border-color: var(--border-wl); }
+.wl .lbl { color: var(--text-wl); }
+.wb { background: var(--bg-wb); border-color: var(--wb-border); }
+.ol { background: var(--bg-layer-ol); border-color: var(--border-ol); }
+.ol .lbl, .ol-name { color: var(--text-ol); }
+.ol-sub, .ol-num .l { color: var(--text-sub); }
+.ol-num { background: var(--bg-wb); border-color: var(--border-light); }
+.src { background: var(--bg-layer-src); border-color: var(--border-src); }
+.src .lbl { color: var(--text-src); }
+.src-tag { background: var(--bg-wb); border-color: var(--border-light); color: var(--text-main); }
+.res-toggle label { background: var(--bg-layer-src); border-color: var(--border-light); color: var(--text-main); }
+.sources { background: var(--bg-layer-src); border-color: var(--border-light); color: var(--text-sub); }
+.sources b { color: var(--text-main); }
+
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;padding:24px;min-height:100vh}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+.canvas{max-width:1060px;margin:0 auto;border-radius:14px;padding:28px 32px;box-shadow:0 2px 20px rgba(0,0,0,.08)}
+.title{text-align:center;font-size:24px;font-weight:800;color:#0f172a;margin-bottom:3px;letter-spacing:-.3px}
+.subtitle{text-align:center;font-size:13px;color:#64748b;margin-bottom:18px}
+.cap-selector{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;margin-bottom:14px}
+.cap-btn{padding:7px 13px;border-radius:7px;border:1.5px solid #e2e8f0;font-size:13px;font-weight:700;color:#64748b;cursor:pointer;transition:all .15s;min-width:52px;text-align:center}
+.cap-btn:hover{border-color:#3b82f6;color:#1d4ed8;background:#eff8ff}
+.tier-row{display:flex;gap:5px;justify-content:center;margin-bottom:16px;flex-wrap:wrap}
+.tier-chip{font-size:11px;padding:2px 10px;border-radius:12px;font-weight:600;border:1px solid}
+.cap-card{border-radius:10px;padding:14px 20px;margin-bottom:16px;display:flex;align-items:flex-start;gap:20px;flex-wrap:wrap;border:2px solid;transition:all .25s}
+.cap-id{font-size:32px;font-weight:900;letter-spacing:-1.5px;line-height:1}
+.cap-tier-lbl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.9px;opacity:.7;margin-top:2px}
+.cap-stats{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.cap-stat{text-align:center;min-width:70px}
+.cap-stat .v{font-size:20px;font-weight:800;line-height:1}
+.cap-stat .l{font-size:10px;color:#64748b;margin-top:2px;line-height:1.3}
+.cap-divider{width:1px;height:40px;background:#e2e8f0}
+.gate-section{margin-left:auto}
+.gate-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.8px;margin-bottom:7px;opacity:.7}
+.gate-pills{display:flex;gap:5px;flex-wrap:wrap;max-width:380px}
+.g-pill{font-size:11px;padding:3px 9px;border-radius:20px;font-weight:600;white-space:nowrap;border:1px solid}
+.g-on{background:#dcfce7;color:#15803d;border-color:#86efac}
+.g-off{background:#fee2e2;color:#dc2626;border-color:#fca5a5;text-decoration:line-through;opacity:.6}
+.layer{border-radius:10px;padding:14px 18px;margin-bottom:8px;transition:all .25s}
+.lbl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.9px;margin-bottom:12px}
+.arr{text-align:center;color:#94a3b8;font-size:22px;margin:3px 0;line-height:1;user-select:none}
+.sec{background:#faf5ff;border:1.5px solid #c084fc}
+.sec .lbl{color:#7e22ce}
+.sec-items{display:flex;gap:7px;flex-wrap:wrap}
+.sec-item{display:flex;align-items:center;gap:5px;border:1.5px solid;border-radius:7px;padding:5px 12px;font-size:12px;font-weight:600;transition:all .2s}
+.si-on{border-color:#c084fc;color:#7e22ce}
+.si-off{border-color:#fca5a5;color:#dc2626;opacity:.55}
+.si-min{font-size:9px;font-weight:700;padding:1px 5px;border-radius:4px;background:#fee2e2;color:#dc2626;margin-left:2px}
+.wl{background:#eff8ff;border:1.5px solid #3b82f6}
+.wl .lbl{color:#1d4ed8}
+.wl-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.wb{border-radius:9px;padding:11px 7px 10px;text-align:center;border:1.5px solid;position:relative}
+.wb .ic{font-size:22px;margin-bottom:4px;display:block}
+.wb .nm{font-size:10.5px;font-weight:700;display:block;line-height:1.3;margin-bottom:5px}
+.wb-big{font-size:20px;font-weight:900;display:block;line-height:1;transition:all .25s}
+.wb-lbl{font-size:9.5px;color:#666;display:block;margin-top:1px;margin-bottom:6px;line-height:1.3}
+.wb-bar-wrap{height:5px;border-radius:3px;background:#e2e8f0;overflow:hidden;margin-bottom:7px}
+.wb-bar-fill{height:100%;border-radius:3px;transition:width .35s ease}
+.wb-feats{text-align:left}
+.wf{font-size:9.5px;display:flex;align-items:flex-start;gap:3px;line-height:1.35;margin-bottom:1px}
+.wf-on{color:#15803d}.wf-off{color:#ef4444;opacity:.65}
+.wf-icon{flex-shrink:0;margin-top:1px}
+.wf-min{font-size:8.5px;font-style:italic;color:#94a3b8;display:block}
+.wb-pbi{background:#fffbea;border-color:#f59e0b}.wb-pbi .nm,.wb-pbi .wb-big{color:#92400e}
+.wb-df{background:#eff9ff;border-color:#0ea5e9}.wb-df .nm,.wb-df .wb-big{color:#0369a1}
+.wb-de{background:#f0fdf4;border-color:#22c55e}.wb-de .nm,.wb-de .wb-big{color:#15803d}
+.wb-ds{background:#faf5ff;border-color:#a855f7}.wb-ds .nm,.wb-ds .wb-big{color:#6b21a8}
+.wb-dw{background:#fff7ed;border-color:#f97316}.wb-dw .nm,.wb-dw .wb-big{color:#c2410c}
+.wb-rti{background:#fff1f2;border-color:#f43f5e}.wb-rti .nm,.wb-rti .wb-big{color:#be123c}
+.wb-da{background:#eff9ff;border-color:#0284c7}.wb-da .nm,.wb-da .wb-big{color:#0c4a6e}
+.ol{background:#eff8ff;border:2.5px solid #0078d4}
+.ol .lbl{color:#0050a3}
+.ol-body{display:flex;align-items:flex-start;gap:20px;flex-wrap:wrap}
+.ol-name{font-size:20px;font-weight:800;color:#0078d4}
+.ol-sub{font-size:12px;color:#475569;margin-top:2px}
+.ol-nums{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.ol-num{border:1px solid #93c5fd;border-radius:8px;padding:7px 14px;text-align:center}
+.ol-num .v{font-size:16px;font-weight:800;color:#0078d4;display:block;line-height:1}
+.ol-num .l{font-size:10px;color:#64748b;display:block;margin-top:1px}
+.ol-tags{display:flex;gap:7px;flex-wrap:wrap;margin-left:auto;align-self:flex-start;padding-top:4px}
+.ol-tag{border-radius:20px;padding:4px 12px;font-size:12px;font-weight:600;border:1.5px solid;transition:all .2s}
+.ot-on{border-color:#0078d4;color:#0078d4}
+.ot-off{background:#fee2e2;border-color:#fca5a5;color:#dc2626;opacity:.6}
+.src{background:#f8fafc;border:1.5px solid #94a3b8}
+.src .lbl{color:#475569}
+.src-items{display:flex;gap:8px;flex-wrap:wrap}
+.src-tag{border:1px solid #cbd5e1;border-radius:6px;padding:5px 12px;font-size:12px;color:#334155;font-weight:500}
+.note{margin-top:14px;padding:9px 14px;background:#fef9c3;border-radius:8px;border:1px solid #fde047;font-size:11px;color:#78350f;text-align:center}
+.res-toggle{text-align:center;margin-bottom:10px}
+.res-toggle label{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#475569;cursor:pointer;padding:5px 12px;border-radius:6px;background:#f1f5f9;border:1px solid #cbd5e1}
+.res-toggle label:hover{background:#e2e8f0}
+.res-toggle input{cursor:pointer;margin:0}
+.cap-btn:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.cap-btn[aria-pressed="true"]{box-shadow:0 0 0 2px rgba(37,99,235,.15)}
+.sources{margin-top:12px;padding:10px 14px;background:#f8fafc;border-radius:8px;border:1px solid #e2e8f0;font-size:11px;color:#475569}
+.sources b{color:#0f172a}
+.sources ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:3px 14px;margin-top:4px}
+.sources li::before{content:"• ";color:#94a3b8}
+.sources a{color:#2563eb;text-decoration:none}
+.sources a:hover{text-decoration:underline}
+[data-tooltip] { position: relative; cursor: help; border-bottom: 1px dotted rgba(148, 163, 184, 0.6); }
+[data-tooltip]:hover::after {
+  content: attr(data-tooltip);
+  position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+  background: #1e293b; color: white; padding: 7px 12px; border-radius: 6px;
+  font-size: 11px; white-space: normal; width: max-content; max-width: 220px;
+  text-align: center; z-index: 50; margin-bottom: 8px; font-weight: 500;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15); pointer-events: none; line-height: 1.4; letter-spacing: 0; text-transform: none;
+}
+[data-tooltip]:hover::before {
+  content: ''; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+  border: 5px solid transparent; border-top-color: #1e293b; margin-bottom: -2px; z-index: 50; pointer-events: none;
+}
+</style>
+</head>
+<body>
+<h2 class="sr-only">Microsoft Fabric Capacity Planner: select a Fabric SKU to see how workload capabilities, limits, and feature availability change with capacity.</h2>
+<div class="canvas">
+  <div class="title">⚡ Microsoft Fabric Capacity Planner</div>
+  <div class="subtitle">Select a capacity SKU — see how limits &amp; features change across the full architecture</div>
+  <div class="res-toggle">
+    <label><input type="checkbox" id="resToggle" onchange="toggleRes()" aria-label="Toggle 1-year reservation pricing"><span>1-Year Reservation pricing (~41% off PAYG)</span></label>
+    <label><input type="checkbox" id="compToggle" onchange="toggleComp()" aria-label="Toggle Compare Mode"><span>⚖️ Compare SKUs</span></label>
+    
+  </div>
+  <div class="cap-selector" id="capSelector" role="tablist" aria-label="Fabric SKU selector"></div>
+  <div class="cap-selector" id="capSelector2" role="tablist" aria-label="Secondary SKU selector" style="display:none; margin-top:-8px; padding-top:10px; border-top:1px dashed var(--border-light);"></div>
+  <div class="tier-row" id="tierRow"></div>
+  <div class="cap-card" id="capCard"></div>
+  <div class="layer sec" style="padding: 20px;">
+    <div class="lbl">🔒 Security &amp; Governance <span style="font-weight:400;text-transform:none;font-size:11px;color:#94a3b8">(Wraps all underlying layers)</span></div>
+    <div class="sec-items" id="secItems" style="margin-bottom: 24px;"></div>
+    
+    <div class="layer wl" style="margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0;">
+      <div class="lbl">📦 Experiences &amp; Workloads <span style="font-weight:400;text-transform:none;font-size:11px;color:#94a3b8">(Compute Engines)</span></div>
+      <div class="wl-grid" id="wlGrid"></div>
+    </div>
+    
+    <div class="layer ol" style="margin-bottom: 0; border-radius: 0; border-top: none;">
+      <div class="lbl" data-tooltip="The 'OneDrive for data'. A single unified storage layer for all Fabric workloads based on ADLS Gen2.">🗄️ OneLake — Unified Storage Foundation</div>
+      <div class="ol-body" id="olBody"></div>
+    </div>
+    
+    <div class="layer src" style="margin-bottom: 0; border-top-left-radius: 0; border-top-right-radius: 0; border-top: none;">
+      <div class="lbl">📥 Data Sources &amp; Connectors <span style="font-weight:400;text-transform:none;font-size:11px;color:#94a3b8">(Capacity-independent)</span></div>
+      <div class="src-items">
+        <span class="src-tag" data-tooltip="Native integration with Azure SQL, Cosmos DB, Storage, etc.">☁️ Azure Services</span>
+        <span class="src-tag" data-tooltip="Securely pull data from local networks using the On-premises data gateway.">🏠 On-Premises (Gateway)</span>
+        <span class="src-tag" data-tooltip="Connect directly to Graph API, SharePoint, and Microsoft 365 data.">📋 Microsoft 365</span>
+        <span class="src-tag" data-tooltip="Out-of-the-box connectors for Salesforce, Snowflake, Google Analytics, and more.">🌐 SaaS Apps (200+ connectors)</span>
+        <span class="src-tag" data-tooltip="Connect to structured and unstructured databases across the cloud.">🗃️ SQL &amp; NoSQL Databases</span>
+        <span class="src-tag" data-tooltip="Ingest high-throughput streaming data via Event Hubs or Kafka.">📡 Event Hubs / Kafka</span>
+        <span class="src-tag" data-tooltip="Access data seamlessly from other major clouds using Shortcuts.">🌩️ AWS S3 / GCP GCS</span>
+        <span class="src-tag" data-tooltip="Call generic web endpoints to extract data via API.">🔗 REST APIs</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="layer" style="background:var(--bg-layer-src); border:1px solid var(--border-light); margin-top: 15px; padding: 15px;">
+    <div class="lbl" style="color:var(--text-main)">📈 How Compute Works: Bursting vs Smoothing</div>
+    <div style="display:flex; gap: 20px; font-size: 11px; color: var(--text-sub); line-height: 1.5;">
+      <div style="flex:1;">
+        <strong style="color:var(--text-main)">Bursting (Interactive)</strong><br>
+        Fabric allows short-term spikes above your purchased CU limit for fast report loading or query execution. It doesn't instantly throttle you.
+      </div>
+      <div style="flex:1;">
+        <strong style="color:var(--text-main)">Smoothing (Background)</strong><br>
+        Heavy jobs (like Data Factory pipelines or large Spark notebooks) have their CU usage spread out over 24 hours to prevent spiking the capacity.
+      </div>
+      <div style="flex:1;">
+        <strong style="color:var(--text-main)">Throttling</strong><br>
+        If your total smoothed usage exceeds your SKU's daily allowance, Fabric will intentionally delay interactive requests until the usage burns down.
+      </div>
+    </div>
+  </div>
+
+  <div class="note">⚠️ Only <strong>CU count</strong>, <strong>Max Spark vCores (= 2×CU)</strong>, <strong>Power BI semantic-model memory</strong> (step ladder), and <strong>price</strong> are documented per-SKU. Data Warehouse concurrency, pipeline runs, KQL ingestion, and Activator triggers are NOT capped per SKU — they bill via <span data-tooltip="Fabric averages background compute over 24h. If limits are exceeded, interactive queries may be throttled."><strong>CU smoothing/throttling</strong></span>. <strong>Copilot in Fabric</strong>, <strong>Multi-Geo</strong>, and <strong>Capacity DR</strong> are available on all F-SKUs (F2+). Prices: EU Frankfurt (Germany West Central), PAYG @ €0.188/CU/hr or 1-Yr Reservation @ ~€0.111/CU/hr (× 730h).</div>
+  <div class="sources">
+    <b>📚 Sources (Verified against live URLs: May 2026):</b>
+    <ul>
+      <li><a href="https://learn.microsoft.com/en-us/fabric/enterprise/licenses" target="_blank" rel="noopener">Fabric licenses &amp; SKU table</a></li>
+      <li><a href="https://learn.microsoft.com/en-us/fabric/enterprise/powerbi/service-premium-what-is" target="_blank" rel="noopener">PBI semantic-model memory per SKU</a></li>
+      <li><a href="https://learn.microsoft.com/en-us/fabric/data-engineering/spark-job-concurrency-and-queueing" target="_blank" rel="noopener">Spark vCores per SKU (= 2×CU)</a></li>
+      <li><a href="https://learn.microsoft.com/en-us/fabric/data-warehouse/workload-management" target="_blank" rel="noopener">DW workload management (CU-smoothed, no fixed concurrency cap)</a></li>
+      <li><a href="https://learn.microsoft.com/en-us/fabric/onelake/onelake-disaster-recovery" target="_blank" rel="noopener">OneLake BCDR / disaster recovery</a></li>
+      <li><a href="https://learn.microsoft.com/en-us/fabric/admin/service-admin-premium-multi-geo" target="_blank" rel="noopener">Multi-Geo capacity</a></li>
+      <li><a href="https://learn.microsoft.com/en-us/fabric/fundamentals/copilot-enable-fabric" target="_blank" rel="noopener">Copilot in Fabric (F2+)</a></li>
+      <li><a href="https://learn.microsoft.com/en-us/fabric/security/security-trusted-workspace-access" target="_blank" rel="noopener">Trusted Workspace Access (F64+)</a></li>
+      <li><a href="https://learn.microsoft.com/en-us/fabric/security/security-private-links-overview" target="_blank" rel="noopener">Private Links (F64+)</a></li>
+      <li><a href="https://azure.microsoft.com/en-us/pricing/details/microsoft-fabric/" target="_blank" rel="noopener">Azure Fabric pricing (PAYG &amp; Reservation)</a></li>
+    </ul>
+  </div>
+</div>
+<script>
+
+const CAPS=[{id:'F2',cus:2,tier:'< F64',tc:'subp1',price:'~€274'},{id:'F4',cus:4,tier:'< F64',tc:'subp1',price:'~€549'},{id:'F8',cus:8,tier:'< F64',tc:'subp1',price:'~€1,098'},{id:'F16',cus:16,tier:'< F64',tc:'subp1',price:'~€2,196'},{id:'F32',cus:32,tier:'< F64',tc:'subp1',price:'~€4,392'},{id:'F64',cus:64,tier:'F64+ (P1)',tc:'p1plus',price:'~€8,783'},{id:'F128',cus:128,tier:'F64+ (P1)',tc:'p1plus',price:'~€17,567'},{id:'F256',cus:256,tier:'F64+ (P1)',tc:'p1plus',price:'~€35,133'},{id:'F512',cus:512,tier:'F64+ (P1)',tc:'p1plus',price:'~€70,267'},{id:'F1024',cus:1024,tier:'F64+ (P1)',tc:'p1plus',price:'~€140,534'},{id:'F2048',cus:2048,tier:'F64+ (P1)',tc:'p1plus',price:'~€281,068'}];
+const TS={subp1:{bg:'var(--bg-layer-wl)',border:'var(--border-wl)',color:'var(--text-wl)',chipBg:'rgba(59, 130, 246, 0.1)',chipBorder:'var(--border-wl)'},p1plus:{bg:'var(--bg-layer-sec)',border:'var(--border-sec)',color:'var(--text-sec)',chipBg:'rgba(168, 85, 247, 0.1)',chipBorder:'var(--border-sec)'}};
+const M={F2:{spark:4,pbi_gb:3},F4:{spark:8,pbi_gb:3},F8:{spark:16,pbi_gb:3},F16:{spark:32,pbi_gb:5},F32:{spark:64,pbi_gb:10},F64:{spark:128,pbi_gb:25},F128:{spark:256,pbi_gb:50},F256:{spark:512,pbi_gb:100},F512:{spark:1024,pbi_gb:200},F1024:{spark:2048,pbi_gb:400},F2048:{spark:4096,pbi_gb:400}};
+const MMAX=M.F2048;
+const GOV=[
+  {name:'Microsoft Purview',icon:'🔒',gate:0,desc:'Data governance, lineage, and compliance tracking across Fabric.'},
+  {name:'Microsoft Entra ID',icon:'🔑',gate:0,desc:'Centralized identity and access management (formerly Azure AD).'},
+  {name:'Sensitivity Labels',icon:'🏷️',gate:0,desc:'Apply Microsoft Information Protection (MIP) labels to control data access.'},
+  {name:'Capacity Admin Portal',icon:'⚙️',gate:0,desc:'Manage capacity settings, delegate workspace creation, and view usage.'},
+  {name:'Workspace Access Control',icon:'👥',gate:0,desc:'Role-based access control (Admin, Member, Contributor, Viewer) for workspaces.'},
+  {name:'Audit Logs',icon:'📋',gate:0,desc:'Track user and system activities via Microsoft 365 compliance center.'},
+  {name:'Copilot in Fabric',icon:'🤖',gate:0,desc:'AI-powered assistance for code generation, data prep, and reporting.'},
+  {name:'Multi-Geo',icon:'🌍',gate:0,desc:'Store data in different geographical regions to meet residency requirements.'},
+  {name:'Capacity DR Settings',icon:'🛡️',gate:0,desc:'Disaster recovery settings to protect against regional outages.'},
+  {name:'Autoscale (Spark)',icon:'📈',gate:0,desc:'Automatically scale Spark clusters up or down based on workload.'},
+  {name:'Trusted Workspace Access',icon:'✅',gate:5,desc:'Allow Fabric workspaces to securely access firewall-protected storage accounts.'},
+  {name:'Private Links (VNet)',icon:'🔐',gate:5,desc:'Secure inbound access to Fabric via Azure Private Link.'}
+];
+const PG=[{name:'Private Links',gate:5},{name:'Trusted Workspace',gate:5},{name:'Free-license PBI Viewers',gate:5},{name:'Large Semantic Models',gate:5}];
+const WL=[
+  {id:'pbi',nm:'Power BI',ic:'📊',cls:'wb-pbi',bc:'#f59e0b',desc:'Business intelligence, data visualization, and reporting.',mFn:(m,c)=>({val:m.pbi_gb+' GB',lbl:'Max Semantic\nModel Memory'}),bFn:m=>m.pbi_gb/MMAX.pbi_gb,feats:[{l:'DirectLake Mode',g:0,d:'Fast query performance directly on Delta Parquet files without import.'},{l:'Paginated Reports',g:0,d:'Pixel-perfect, print-ready reports.'},{l:'Embedded / API',g:0,d:'Embed analytics in custom applications.'},{l:'Large Semantic Models',g:5,d:'Support for datasets larger than 10GB.'},{l:'Auto-Aggregations',g:5,d:'Automatically create and manage aggregations for faster queries.'}]},
+  {id:'df',nm:'Data Factory',ic:'🔄',cls:'wb-df',bc:'#0ea5e9',desc:'Orchestrates data movement and complex ETL pipelines.',mFn:(m,c)=>({val:c.cus+' CU',lbl:'CU-smoothed\n(no fixed cap)'}),bFn:m=>m.spark/MMAX.spark,feats:[{l:'Pipelines (200+ conn.)',g:0,d:'Orchestrate workflows with conditional logic and loops.'},{l:'Dataflows Gen2',g:0,d:'Low-code data transformation using Power Query.'},{l:'Copy Activity',g:0,d:'High-performance data movement between 100+ sources.'},{l:'VNet Data Gateway',g:0,d:'Securely connect to on-premises data sources.'},{l:'Mirroring',g:0,d:'Continuous, zero-ETL replication of external databases into OneLake.'}]},
+  {id:'de',nm:'Data Engineering',ic:'⚙️',cls:'wb-de',bc:'#22c55e',desc:'Apache Spark-based processing for large-scale data transformation.',mFn:(m,c)=>({val:fmt(m.spark),lbl:'Max Spark\nvCores (2× CU)'}),bFn:m=>m.spark/MMAX.spark,feats:[{l:'Spark Notebooks',g:0,d:'Interactive code execution for data processing (PySpark, Scala, R).'},{l:'Managed Spark Pools',g:0,d:'Serverless compute clusters for big data workloads.'},{l:'Starter Pools (warm)',g:0,d:'Pre-warmed Spark pools for faster session startup.'},{l:'High Concurrency',g:0,d:'Share a single Spark session among multiple users or notebooks.'},{l:'Intelligent Cache',g:0,d:'Automatically cache frequently accessed data to speed up queries.'}]},
+  {id:'ds',nm:'Data Science',ic:'🧬',cls:'wb-ds',bc:'#a855f7',desc:'Machine learning model training and tracking with MLflow.',mFn:(m,c)=>({val:fmt(m.spark),lbl:'Training\nvCores (2× CU)'}),bFn:m=>m.spark/MMAX.spark,feats:[{l:'ML Experiments',g:0,d:'Track parameters, metrics, and models using MLflow.'},{l:'Model Registry',g:0,d:'Centralized repository for managing ML model lifecycles.'},{l:'AutoML',g:0,d:'Automated machine learning model training.'},{l:'Real-time Scoring',g:0,d:'Deploy models as endpoints for real-time predictions.'},{l:'AI Skills',g:5,d:'Create conversational Q&A experiences over your data.'}]},
+  {id:'dw',nm:'Data Warehouse',ic:'🏛️',cls:'wb-dw',bc:'#f97316',desc:'SQL-based relational data warehousing.',mFn:(m,c)=>({val:c.cus+' CU',lbl:'Burstable /\nCU-smoothed'}),bFn:m=>m.spark/MMAX.spark,feats:[{l:'T-SQL / SQL Endpoint',g:0,d:'Full T-SQL surface area for querying and data manipulation.'},{l:'Cross-DB Queries',g:0,d:'Query across multiple Lakehouses and Warehouses.'},{l:'ACID Transactions',g:0,d:'Full support for transactional consistency.'},{l:'Table Clone / Time Travel',g:0,d:'Zero-copy cloning and querying historical data states.'},{l:'Query Insights',g:0,d:'Built-in performance tuning and query analysis.'}]},
+  {id:'rti',nm:'Real-Time Intelligence',ic:'⚡',cls:'wb-rti',bc:'#f43f5e',desc:'Ingest and query streaming data with low latency using KQL.',mFn:(m,c)=>({val:c.cus+' CU',lbl:'CU-smoothed\nIngestion'}),bFn:m=>m.spark/MMAX.spark,feats:[{l:'Eventstream (Kafka)',g:0,d:'No-code real-time data ingestion and routing.'},{l:'KQL Database',g:0,d:'High-performance analytical database for telemetry and logs.'},{l:'Real-Time Dashboard',g:0,d:'Live visualizations updating continuously.'},{l:'Eventhouse',g:0,d:'Logical grouping of KQL databases for scaling.'},{l:'Event Processor',g:0,d:'Process and transform streaming data in-flight.'}]},
+  {id:'da',nm:'Data Activator',ic:'🔔',cls:'wb-da',bc:'#0284c7',desc:'Trigger automated actions based on patterns in your data.',mFn:(m,c)=>({val:c.cus+' CU',lbl:'CU-smoothed\nReflexes'}),bFn:m=>m.spark/MMAX.spark,feats:[{l:'Reflex Triggers',g:0,d:'Define conditions to trigger automated actions.'},{l:'Teams / Email Alerts',g:0,d:'Send notifications when data thresholds are met.'},{l:'Power Automate Actions',g:0,d:'Trigger complex business workflows automatically.'},{l:'PBI Visual Monitor',g:0,d:'Set alerts directly on Power BI visual data points.'},{l:'Eventstream Source',g:0,d:'Monitor streaming data for immediate action.'}]}
+];
+
+function fmt(n){return n>=1000?(n/1000%1===0?n/1000:(n/1000).toFixed(1))+'':n.toString();}
+function gid(g){return CAPS[g]?.id||'';}
+function ok(g,i){return i>=g;}
+
+let SEL=5, SEL2=5, COMP_MODE=false, RES=false;
+
+function priceFor(cap){const hr=RES?0.111:0.188;return '~€'+Math.round(hr*730*cap.cus).toLocaleString();}
+function toggleRes(){RES=document.getElementById('resToggle').checked;render();}
+function toggleComp(){COMP_MODE=document.getElementById('compToggle').checked;document.getElementById('capSelector2').style.display=COMP_MODE?'flex':'none';render();}
+
+
+function buildSelector(){
+  const ranges=[{label:'< F64 (sub-P1)',tc:'subp1',ids:['F2','F4','F8','F16','F32']},{label:'F64+ (P1-equivalent)',tc:'p1plus',ids:['F64','F128','F256','F512','F1024','F2048']}];
+  let b='', b2='', t='';
+  ranges.forEach(r=>{
+    const ts=TS[r.tc];
+    r.ids.forEach(id=>{
+        const idx=CAPS.findIndex(c=>c.id===id);
+        b+=`<button class="cap-btn" id="btn-${id}" role="tab" aria-pressed="false" onclick="sel(${idx})">${id}</button>`;
+        b2+=`<button class="cap-btn" id="btn2-${id}" role="tab" aria-pressed="false" onclick="sel2(${idx})">${id}</button>`;
+    });
+    t+=`<span class="tier-chip" style="background:${ts.chipBg};border-color:${ts.chipBorder};color:${ts.color}">${r.label} (${r.ids.join(', ')})</span>`;
+  });
+  document.getElementById('capSelector').innerHTML=b;
+  document.getElementById('capSelector2').innerHTML=b2;
+  document.getElementById('tierRow').innerHTML=t;
+}
+
+function valDiff(v1, v2) {
+    if (!COMP_MODE || v1 === v2) return v1;
+    return `<div style="display:inline-flex;flex-direction:column;align-items:center;line-height:1.1;vertical-align:middle"><span style="font-size:0.65em;opacity:0.5;text-decoration:line-through">${v1}</span><span style="color:var(--text-wl);font-weight:900">${v2}</span></div>`;
+}
+function boolDiff(g) {
+    const o1 = ok(g, SEL), o2 = ok(g, SEL2);
+    if (!COMP_MODE || o1 === o2) return o1 ? '✓' : '✗';
+    return o1 ? '<span style="opacity:0.5">✓</span> <span style="color:#2563eb">➔</span> <span style="color:#dc2626">✗</span>' : '<span style="opacity:0.5">✗</span> <span style="color:#2563eb">➔</span> <span style="color:#15803d">✓</span>';
+}
+function okCombined(g) {
+    if (!COMP_MODE) return ok(g, SEL);
+    return ok(g, SEL) || ok(g, SEL2);
+}
+
+function render(){
+  const cap=CAPS[SEL], m=M[cap.id], ts=TS[cap.tc];
+  const cap2=CAPS[SEL2], m2=M[cap2.id], ts2=TS[cap2.tc];
+  
+  CAPS.forEach((c,i)=>{
+      const btn=document.getElementById('btn-'+c.id); if(btn){const tsx=TS[c.tc];const sel=i===SEL;btn.style.cssText=sel?`background:${tsx.color};border-color:${tsx.color};color:white`:'';btn.setAttribute('aria-pressed',sel?'true':'false');}
+      const btn2=document.getElementById('btn2-'+c.id); if(btn2){const tsx=TS[c.tc];const sel2=i===SEL2;btn2.style.cssText=sel2?`background:${tsx.color};border-color:${tsx.color};color:white`:'';btn2.setAttribute('aria-pressed',sel2?'true':'false');}
+  });
+
+  const pills=PG.map(f=>`<span class="g-pill ${okCombined(f.gate)?'g-on':'g-off'}">${boolDiff(f.gate)} ${f.name}</span>`).join('');
+  
+  document.getElementById('capCard').style.cssText=`background:${ts.bg};border-color:${ts.border}`;
+  
+  let capIdHtml = valDiff(cap.id, cap2.id);
+  let cusHtml = valDiff(cap.cus, cap2.cus);
+  let sparkHtml = valDiff(m.spark, m2.spark);
+  let pbiHtml = valDiff(m.pbi_gb, m2.pbi_gb) + ( (!COMP_MODE || m.pbi_gb === m2.pbi_gb) ? ' GB' : ''); 
+  if (COMP_MODE && m.pbi_gb !== m2.pbi_gb) pbiHtml = `<div style="display:inline-flex;flex-direction:column;align-items:center;line-height:1.1;vertical-align:middle"><span style="font-size:0.65em;opacity:0.5;text-decoration:line-through">${m.pbi_gb} GB</span><span style="color:var(--text-wl);font-weight:900">${m2.pbi_gb} GB</span></div>`;
+  
+  let priceHtml = valDiff(priceFor(cap), priceFor(cap2));
+  
+  document.getElementById('capCard').innerHTML=`<div><div class="cap-id" style="color:${ts.color}">${capIdHtml}</div><div class="cap-tier-lbl" style="color:${ts.color}">${COMP_MODE && cap.tier !== cap2.tier ? cap.tier + ' ➔ ' + cap2.tier : cap.tier}</div></div><div class="cap-divider"></div><div class="cap-stats"><div class="cap-stat"><div class="v" style="color:${ts.color}">${cusHtml}</div><div class="l" data-tooltip="Measure of compute power. More CUs = more concurrency & speed.">Capacity<br>Units (CUs)<br><span style="font-size:8px;opacity:0.7">May 2026</span></div></div><div class="cap-stat"><div class="v" style="color:${ts.color}">${sparkHtml}</div><div class="l" data-tooltip="Determines parallel processing limit for Apache Spark. Equals 2× CUs.">Max Spark<br>vCores<br><span style="font-size:8px;opacity:0.7">May 2026</span></div></div><div class="cap-stat"><div class="v" style="color:${ts.color}">${pbiHtml}</div><div class="l" data-tooltip="Max memory a single Power BI dataset can consume. Scales non-linearly.">PBI Semantic<br>Model Memory<br><span style="font-size:8px;opacity:0.7">May 2026</span></div></div><div class="cap-stat"><div class="v" style="color:${ts.color}">${priceHtml}/mo</div><div class="l">${RES?'1-Yr Reserved':'PAYG'} Cost<br>(EU Frankfurt)<br><span style="font-size:8px;opacity:0.7">May 2026</span></div></div></div><div class="gate-section"><div class="gate-title" style="color:${ts.color}">F64+ Feature Gates</div><div class="gate-pills">${pills}</div></div>`;
+  
+  document.getElementById('secItems').innerHTML=GOV.map(f=>{
+      const o = okCombined(f.gate);
+      const mt=f.gate>0&&!ok(f.gate, SEL)?`<span class="si-min">${gid(f.gate)}+</span>`:'';
+      return`<div class="sec-item ${o?'si-on':'si-off'}" data-tooltip="${f.desc}"><span>${o?f.icon:'🔒'}</span><span>${f.name}</span>${mt}</div>`;
+  }).join('');
+  
+  document.getElementById('wlGrid').innerHTML=WL.map(w=>{
+      const met1=w.mFn(m,cap), met2=w.mFn(m2,cap2);
+      const valHtml = valDiff(met1.val, met2.val);
+      const pct=(w.bFn(COMP_MODE?m2:m)*100).toFixed(1); 
+      const feats=w.feats.map(f=>{
+          const o=okCombined(f.g);
+          const mn=f.g>0&&!ok(f.g, SEL)?`<span class="wf-min">${gid(f.g)}+ required</span>`:'';
+          return`<div class="wf ${o?'wf-on':'wf-off'}" data-tooltip="${f.d}"><span class="wf-icon">${boolDiff(f.g)}</span><span>${f.l}${mn}</span></div>`;
+      }).join('');
+      return`<div class="wb ${w.cls}"><span class="ic">${w.ic}</span><span class="nm" data-tooltip="${w.desc}">${w.nm}</span><span class="wb-big" style="font-size:16px;">${valHtml}</span><span class="wb-lbl">${met1.lbl.replace('\\n','<br>')}</span><div class="wb-bar-wrap"><div class="wb-bar-fill" style="width:${pct}%;background:${w.bc}"></div></div><div class="wb-feats">${feats}</div></div>`;
+  }).join('');
+  
+  const op1=ok(5,SEL), op2=ok(5,SEL2);
+  const diffPriv = (!COMP_MODE || op1===op2) ? (op1?' ✓':' ✗ (F64+)') : (op1?' <span style="opacity:0.5">✓</span> ➔ <span style="color:red">✗</span>':' <span style="opacity:0.5">✗</span> ➔ <span style="color:green">✓</span>');
+  const tagCls = COMP_MODE ? (op1||op2?'ot-on':'ot-off') : (op1?'ot-on':'ot-off');
+  
+  document.getElementById('olBody').innerHTML=`<div><div class="ol-name">☁️ OneLake</div><div class="ol-sub">One copy · Open Delta Parquet · ADLS Gen2 · Billed separately ~€0.023/GB/mo</div><div class="ol-nums"><div class="ol-num"><span class="v">∞</span><span class="l">Storage<br>(no SKU cap)</span></div><div class="ol-num"><span class="v" style="font-size:14px">${valDiff(cap.cus+' CU', cap2.cus+' CU')}</span><span class="l">Compute<br>Budget</span></div><div class="ol-num"><span class="v" style="font-size:14px">${valDiff(m.spark, m2.spark)}</span><span class="l">Spark vCores<br>(2× CU)</span></div><div class="ol-num"><span class="v" style="font-size:14px">${valDiff(m.pbi_gb+' GB', m2.pbi_gb+' GB')}</span><span class="l">PBI Model<br>Memory</span></div></div></div><div class="ol-tags"><span class="ol-tag ot-on" data-tooltip="Standardized data structure combining data warehouse performance with data lake flexibility.">Lakehouses</span><span class="ol-tag ot-on" data-tooltip="Fully managed relational data warehouse supporting full T-SQL semantics.">Warehouses</span><span class="ol-tag ot-on" data-tooltip="Highly scalable database optimized for streaming, telemetry, and log data.">KQL Databases</span><span class="ol-tag ot-on" data-tooltip="Virtual links to data stored in external systems (like AWS S3) without moving the data.">Shortcuts</span><span class="ol-tag ot-on" data-tooltip="Continuous zero-ETL replication of external databases into OneLake.">Mirroring</span><span class="ol-tag ot-on" data-tooltip="Zone-redundant storage protects data across availability zones automatically.">Default ZRS Redundancy</span><span class="ol-tag ot-on" data-tooltip="Store data in different geographical regions to meet residency requirements.">Multi-Geo</span><span class="ol-tag ot-on" data-tooltip="Disaster recovery settings to protect against regional outages.">Capacity DR</span><span class="ol-tag ${tagCls}" data-tooltip="Secure inbound access to Fabric via Azure Private Link.">Private Links${diffPriv}</span></div>`;
+}
+
+function sel(idx){SEL=idx;render();}
+function sel2(idx){SEL2=idx;render();}
+buildSelector();render();
+
+</script>
+</body>
+</html>
