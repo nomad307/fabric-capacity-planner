@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Microsoft Fabric — Capacity Planner v2</title>
+<style>
+:root {
+  --bg-body: #eef2f7; --bg-canvas: white; --text-main: #0f172a; --text-sub: #64748b;
+  --border-light: #e2e8f0; --bg-btn: white; --btn-border: #e2e8f0; --btn-border-hover: #3b82f6;
+  --bg-layer-sec: #faf5ff; --border-sec: #c084fc; --text-sec: #7e22ce;
+  --bg-layer-wl: #eff8ff; --border-wl: #3b82f6; --text-wl: #1d4ed8;
+  --bg-layer-ol: #eff8ff; --border-ol: #0078d4; --text-ol: #0050a3;
+  --bg-layer-src: #f8fafc; --border-src: #94a3b8; --text-src: #475569;
+  --bg-wb: white; --wb-border: currentColor;
+  --bg-input-panel: #fbfdff; --border-input: #cbd5e1;
+  --bg-rec: #f0f9ff; --border-rec: #0284c7;
+  --warn-bg: #fef3c7; --warn-border: #f59e0b; --warn-text: #78350f;
+  --err-bg: #fee2e2; --err-border: #fca5a5; --err-text: #b91c1c;
+  --ok-bg: #dcfce7; --ok-border: #86efac; --ok-text: #15803d;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',system-ui,sans-serif;padding:20px;min-height:100vh;background:var(--bg-body);color:var(--text-main)}
+.canvas{max-width:1100px;margin:0 auto;background:var(--bg-canvas);border-radius:14px;padding:24px 28px;box-shadow:0 2px 20px rgba(0,0,0,.08)}
+.title{text-align:center;font-size:24px;font-weight:800;color:#0f172a;margin-bottom:3px;letter-spacing:-.3px}
+.v-badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;background:#0284c7;color:white;border-radius:12px;vertical-align:middle;margin-left:6px;letter-spacing:.5px}
+.subtitle{text-align:center;font-size:13px;color:var(--text-sub);margin-bottom:6px}
+.v1-link{text-align:center;font-size:12px;margin-bottom:18px}
+.v1-link a{color:#2563eb;text-decoration:none}
+.v1-link a:hover{text-decoration:underline}
+
+.scenario-bar{display:flex;justify-content:center;gap:18px;margin-bottom:14px;flex-wrap:wrap}
+.scenario-bar label{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:var(--text-src);cursor:pointer;padding:5px 12px;border-radius:6px;background:var(--bg-layer-src);border:1px solid var(--border-light)}
+.scenario-bar input{cursor:pointer;margin:0}
+
+.scenarios{display:grid;grid-template-columns:1fr;gap:14px}
+.scenarios.compare{grid-template-columns:1fr 1fr}
+@media(max-width:900px){.scenarios.compare{grid-template-columns:1fr}}
+
+.scenario{border:2px solid var(--border-input);border-radius:12px;padding:0;overflow:hidden}
+.scenario-head{background:#f1f5f9;padding:8px 14px;font-size:12px;font-weight:700;color:var(--text-src);text-transform:uppercase;letter-spacing:.6px;border-bottom:1px solid var(--border-input)}
+
+.input-panel{padding:14px;background:var(--bg-input-panel);display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:760px){.input-panel{grid-template-columns:1fr}}
+.scenarios.compare .input-panel{grid-template-columns:1fr}
+
+.in-section{background:white;border:1px solid var(--border-light);border-radius:8px;padding:10px 12px}
+.in-section h4{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--text-src);margin-bottom:8px;font-weight:700}
+.in-row{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:12px}
+.in-row label{flex:1;color:var(--text-main)}
+.in-row input[type=number],.in-row input[type=text],.in-row select{width:90px;padding:4px 6px;border:1px solid var(--border-input);border-radius:5px;font-size:12px;background:white;color:var(--text-main)}
+.in-row input[type=number]:focus,.in-row select:focus{outline:2px solid #2563eb;outline-offset:1px}
+.in-row.checkbox label{cursor:pointer}
+.in-row.checkbox input{cursor:pointer;width:auto}
+.in-row .unit{color:var(--text-sub);font-size:11px;margin-left:-4px}
+.slider-row{display:flex;align-items:center;gap:8px;font-size:12px;margin-bottom:6px}
+.slider-row input[type=range]{flex:1}
+.slider-row .val{min-width:42px;text-align:right;font-weight:700;color:var(--text-wl)}
+
+.models-table{width:100%;font-size:12px;margin-top:4px}
+.models-table th{text-align:left;font-weight:600;color:var(--text-sub);padding:3px 4px;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px}
+.models-table td{padding:2px 4px}
+.models-table input[type=text]{width:100%}
+.models-table input[type=number]{width:64px}
+.models-table select{width:100%}
+.btn-icon{background:#fee2e2;color:#b91c1c;border:none;border-radius:4px;padding:2px 7px;cursor:pointer;font-size:11px;font-weight:700}
+.btn-icon:hover{background:#fecaca}
+.btn-add{background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd;border-radius:5px;padding:4px 10px;cursor:pointer;font-size:11px;font-weight:700;margin-top:4px}
+.btn-add:hover{background:#bfdbfe}
+
+.advanced-toggle{font-size:11px;color:#2563eb;cursor:pointer;margin-top:6px;user-select:none}
+.advanced-toggle::before{content:"▸ ";display:inline-block;transition:transform .15s}
+.advanced-toggle.open::before{transform:rotate(90deg)}
+.advanced-body{display:none;margin-top:6px;padding-top:6px;border-top:1px dashed var(--border-light)}
+.advanced-body.open{display:block}
+
+.rec-card{margin-top:14px;padding:16px 18px;background:var(--bg-rec);border:2.5px solid var(--border-rec);border-radius:12px}
+.rec-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.rec-sku{font-size:38px;font-weight:900;color:#0050a3;line-height:1;letter-spacing:-1.5px}
+.rec-tier{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.9px;color:#0050a3;opacity:.8;margin-top:2px}
+.rec-total{text-align:right}
+.rec-total .v{font-size:30px;font-weight:900;color:#0050a3;line-height:1}
+.rec-total .l{font-size:10px;color:var(--text-sub);text-transform:uppercase;letter-spacing:.8px;margin-top:3px}
+
+.cost-grid{margin-top:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+@media(max-width:680px){.cost-grid{grid-template-columns:repeat(2,1fr)}}
+.cost-cell{background:white;border:1px solid #bae6fd;border-radius:8px;padding:8px 10px}
+.cost-cell .l{font-size:10px;color:var(--text-sub);text-transform:uppercase;letter-spacing:.5px;font-weight:600}
+.cost-cell .v{font-size:18px;font-weight:800;color:#0f172a;margin-top:2px}
+.cost-cell .s{font-size:10px;color:var(--text-sub);margin-top:1px}
+.cost-cell.total{background:#0284c7;border-color:#0284c7}
+.cost-cell.total .l,.cost-cell.total .v,.cost-cell.total .s{color:white}
+
+.reasons{margin-top:10px;font-size:11.5px;color:var(--text-src);background:white;padding:8px 12px;border-radius:6px;border:1px dashed var(--border-input)}
+.reasons b{color:var(--text-main)}
+.reasons ul{list-style:none;margin-top:3px}
+.reasons li{padding:2px 0;line-height:1.5}
+.reasons li::before{content:"→ ";color:#0284c7;font-weight:700}
+
+.callout{margin-top:10px;padding:10px 14px;border-radius:8px;font-size:12px;border:1.5px solid;display:flex;gap:10px;align-items:flex-start}
+.callout .ico{font-size:18px;flex-shrink:0;line-height:1}
+.callout.ok{background:var(--ok-bg);border-color:var(--ok-border);color:#14532d}
+.callout.warn{background:var(--warn-bg);border-color:var(--warn-border);color:var(--warn-text)}
+.callout.err{background:var(--err-bg);border-color:var(--err-border);color:var(--err-text)}
+.callout b{font-weight:800}
+
+.cliff-banner{margin-top:10px;padding:10px 14px;background:linear-gradient(90deg,#fef3c7 0%,#fce7f3 100%);border:1.5px solid #f59e0b;border-radius:8px;font-size:12px;color:#78350f}
+.cliff-banner b{color:#9a3412}
+
+.details-panel{margin-top:18px;border:1px solid var(--border-light);border-radius:10px;overflow:hidden}
+.details-panel summary{padding:12px 16px;font-size:13px;font-weight:700;color:var(--text-main);background:#f8fafc;cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px}
+.details-panel summary::-webkit-details-marker{display:none}
+.details-panel summary::before{content:"▸";display:inline-block;transition:transform .15s;color:var(--text-sub)}
+.details-panel[open] summary::before{transform:rotate(90deg)}
+.details-body{padding:14px}
+
+.wl-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+@media(max-width:900px){.wl-grid{grid-template-columns:repeat(4,1fr)}}
+@media(max-width:560px){.wl-grid{grid-template-columns:repeat(2,1fr)}}
+.wb{border-radius:9px;padding:10px 7px;text-align:center;border:1.5px solid;position:relative}
+.wb .ic{font-size:20px;display:block;margin-bottom:3px}
+.wb .nm{font-size:10.5px;font-weight:700;display:block;line-height:1.3;margin-bottom:4px}
+.wb-big{font-size:16px;font-weight:900;display:block;line-height:1}
+.wb-lbl{font-size:9.5px;color:#666;display:block;margin-top:1px;margin-bottom:5px;line-height:1.3}
+.wb-pbi{background:#fffbea;border-color:#f59e0b}.wb-pbi .nm,.wb-pbi .wb-big{color:#92400e}
+.wb-df{background:#eff9ff;border-color:#0ea5e9}.wb-df .nm,.wb-df .wb-big{color:#0369a1}
+.wb-de{background:#f0fdf4;border-color:#22c55e}.wb-de .nm,.wb-de .wb-big{color:#15803d}
+.wb-ds{background:#faf5ff;border-color:#a855f7}.wb-ds .nm,.wb-ds .wb-big{color:#6b21a8}
+.wb-dw{background:#fff7ed;border-color:#f97316}.wb-dw .nm,.wb-dw .wb-big{color:#c2410c}
+.wb-rti{background:#fff1f2;border-color:#f43f5e}.wb-rti .nm,.wb-rti .wb-big{color:#be123c}
+.wb-da{background:#eff9ff;border-color:#0284c7}.wb-da .nm,.wb-da .wb-big{color:#0c4a6e}
+.gate-pills{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
+.g-pill{font-size:11px;padding:3px 9px;border-radius:20px;font-weight:600;white-space:nowrap;border:1px solid}
+.g-on{background:#dcfce7;color:#15803d;border-color:#86efac}
+.g-off{background:#fee2e2;color:#dc2626;border-color:#fca5a5;text-decoration:line-through;opacity:.6}
+
+.sec-items{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.sec-item{display:flex;align-items:center;gap:5px;border:1.5px solid;border-radius:7px;padding:4px 10px;font-size:11.5px;font-weight:600}
+.si-on{border-color:#c084fc;color:#7e22ce;background:#faf5ff}
+.si-off{border-color:#fca5a5;color:#dc2626;opacity:.6}
+
+.sources{margin-top:14px;padding:10px 14px;background:#f8fafc;border-radius:8px;border:1px solid var(--border-light);font-size:11px;color:var(--text-src)}
+.sources b{color:var(--text-main)}
+.sources ul{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:3px 14px;margin-top:4px}
+.sources li::before{content:"• ";color:#94a3b8}
+.sources a{color:#2563eb;text-decoration:none}
+.sources a:hover{text-decoration:underline}
+
+[data-tooltip]{position:relative;cursor:help;border-bottom:1px dotted rgba(148,163,184,.6)}
+[data-tooltip]:hover::after{content:attr(data-tooltip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#1e293b;color:white;padding:6px 10px;border-radius:6px;font-size:11px;white-space:normal;width:max-content;max-width:240px;text-align:center;z-index:50;margin-bottom:6px;font-weight:500;box-shadow:0 4px 12px rgba(0,0,0,.15);pointer-events:none;line-height:1.4;letter-spacing:0;text-transform:none}
+</style>
+</head>
+<body>
+<div class="canvas">
+  <div class="title">⚡ Microsoft Fabric Capacity Planner<span class="v-badge">v2</span></div>
+  <div class="subtitle">Workload-driven — enter your scenario, get the smallest fitting SKU and full monthly cost</div>
+  <div class="v1-link"><a href="fabric-arch-capacity.html">← v1 SKU reference card</a></div>
+
+  <div class="scenario-bar">
+    <label><input type="checkbox" id="compToggle"><span>⚖️ Compare two scenarios</span></label>
+  </div>
+
+  <div class="scenarios" id="scenarios">
+    <div class="scenario" data-scen="A">
+      <div class="scenario-head" id="headA">Scenario A</div>
+      <div class="input-panel" data-panel="A"></div>
+      <div id="recA"></div>
+    </div>
+    <div class="scenario" data-scen="B" style="display:none">
+      <div class="scenario-head" id="headB">Scenario B</div>
+      <div class="input-panel" data-panel="B"></div>
+      <div id="recB"></div>
+    </div>
+  </div>
+
+  <details class="details-panel">
+    <summary>📋 Details for recommended SKU (workloads, security, OneLake)</summary>
+    <div class="details-body" id="detailsBody"></div>
+  </details>
+
+  <div class="sources">
+    <b>📚 Sources (May 2026):</b>
+    <ul>
+      <li><a href="https://learn.microsoft.com/en-us/fabric/enterprise/licenses" target="_blank" rel="noopener">Fabric licenses & SKU table</a></li>
+      <li><a href="https://learn.microsoft.com/en-us/fabric/enterprise/powerbi/service-premium-what-is" target="_blank" rel="noopener">PBI semantic-model memory per SKU</a></li>
+      <li><a href="https://learn.microsoft.com/en-us/power-bi/enterprise/service-premium-large-models" target="_blank" rel="noopener">PBI large semantic models & memory mgmt</a></li>
+      <li><a href="https://learn.microsoft.com/en-us/fabric/onelake/onelake-disaster-recovery" target="_blank" rel="noopener">OneLake BCDR / retention</a></li>
+      <li><a href="https://azure.microsoft.com/en-us/pricing/details/microsoft-fabric/" target="_blank" rel="noopener">Azure Fabric pricing</a></li>
+      <li><a href="https://www.microsoft.com/en-us/power-platform/products/power-bi/pricing" target="_blank" rel="noopener">Power BI Pro / PPU pricing</a></li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const CAPS = [
+  {id:'F2',cus:2,tier:'< F64',tc:'subp1'},{id:'F4',cus:4,tier:'< F64',tc:'subp1'},
+  {id:'F8',cus:8,tier:'< F64',tc:'subp1'},{id:'F16',cus:16,tier:'< F64',tc:'subp1'},
+  {id:'F32',cus:32,tier:'< F64',tc:'subp1'},{id:'F64',cus:64,tier:'F64+ (P1)',tc:'p1plus'},
+  {id:'F128',cus:128,tier:'F64+ (P1)',tc:'p1plus'},{id:'F256',cus:256,tier:'F64+ (P1)',tc:'p1plus'},
+  {id:'F512',cus:512,tier:'F64+ (P1)',tc:'p1plus'},{id:'F1024',cus:1024,tier:'F64+ (P1)',tc:'p1plus'},
+  {id:'F2048',cus:2048,tier:'F64+ (P1)',tc:'p1plus'}
+];
+const M = {F2:{spark:4,pbi_gb:3},F4:{spark:8,pbi_gb:3},F8:{spark:16,pbi_gb:3},F16:{spark:32,pbi_gb:5},F32:{spark:64,pbi_gb:10},F64:{spark:128,pbi_gb:25},F128:{spark:256,pbi_gb:50},F256:{spark:512,pbi_gb:100},F512:{spark:1024,pbi_gb:200},F1024:{spark:2048,pbi_gb:400},F2048:{spark:4096,pbi_gb:400}};
+const F64_IDX = CAPS.findIndex(c => c.id === 'F64');
+
+const GOV = [
+  {name:'Microsoft Purview',icon:'🔒',gate:0,desc:'Data governance, lineage, and compliance tracking across Fabric.'},
+  {name:'Microsoft Entra ID',icon:'🔑',gate:0,desc:'Centralized identity and access management.'},
+  {name:'Sensitivity Labels',icon:'🏷️',gate:0,desc:'MIP labels to control data access.'},
+  {name:'Capacity Admin Portal',icon:'⚙️',gate:0,desc:'Manage capacity settings & usage.'},
+  {name:'Workspace Access Control',icon:'👥',gate:0,desc:'Role-based access control for workspaces.'},
+  {name:'Audit Logs',icon:'📋',gate:0,desc:'Track activity via M365 compliance center.'},
+  {name:'Copilot in Fabric',icon:'🤖',gate:0,desc:'AI-powered assistance.'},
+  {name:'Multi-Geo',icon:'🌍',gate:0,desc:'Data residency in different regions.'},
+  {name:'Capacity DR Settings',icon:'🛡️',gate:0,desc:'Disaster recovery settings.'},
+  {name:'Autoscale (Spark)',icon:'📈',gate:0,desc:'Spark auto-scaling.'},
+  {name:'Trusted Workspace Access',icon:'✅',gate:F64_IDX,desc:'Access firewall-protected storage from Fabric workspaces.'},
+  {name:'Private Links (VNet)',icon:'🔐',gate:F64_IDX,desc:'Secure inbound access via Azure Private Link.'}
+];
+const PG = [
+  {name:'Private Links',gate:F64_IDX},{name:'Trusted Workspace',gate:F64_IDX},
+  {name:'Free-license PBI Viewers',gate:F64_IDX},{name:'Large Semantic Models',gate:F64_IDX}
+];
+const WL = [
+  {id:'pbi',nm:'Power BI',ic:'📊',cls:'wb-pbi',mFn:m=>m.pbi_gb+' GB',ml:'Max Semantic\nModel Memory'},
+  {id:'df',nm:'Data Factory',ic:'🔄',cls:'wb-df',mFn:(m,c)=>c.cus+' CU',ml:'CU-smoothed'},
+  {id:'de',nm:'Data Engineering',ic:'⚙️',cls:'wb-de',mFn:m=>fmt(m.spark),ml:'Max Spark\nvCores'},
+  {id:'ds',nm:'Data Science',ic:'🧬',cls:'wb-ds',mFn:m=>fmt(m.spark),ml:'Training\nvCores'},
+  {id:'dw',nm:'Data Warehouse',ic:'🏛️',cls:'wb-dw',mFn:(m,c)=>c.cus+' CU',ml:'Burstable /\nCU-smoothed'},
+  {id:'rti',nm:'Real-Time Intelligence',ic:'⚡',cls:'wb-rti',mFn:(m,c)=>c.cus+' CU',ml:'CU-smoothed\nIngestion'},
+  {id:'da',nm:'Data Activator',ic:'🔔',cls:'wb-da',mFn:(m,c)=>c.cus+' CU',ml:'CU-smoothed\nReflexes'}
+];
+function fmt(n){return n>=1000?(n/1000%1===0?n/1000:(n/1000).toFixed(1))+'k':n.toString();}
+function eur(n){return '€'+Math.round(n).toLocaleString('en-US');}
+function eur2(n){return '€'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+function defaultInput(){
+  return {
+    models: [
+      {name:'Sales mart', sizeGB:8, mode:'import'},
+      {name:'Customer 360', sizeGB:30, mode:'directlake'}
+    ],
+    headroomPct: 60,
+    onelake: {activeGB: 500, retentionDays: 7, churnPctPerDay: 0},
+    users: {viewers: 200, authors: 8, ppu: 0},
+    prices: {proPerUser: 9.40, ppuPerUser: 18.70, onelakePerGB: 0.023, cuHrPayg: 0.188, cuHrReserved: 0.111},
+    features: {privateLinks: false, trustedWorkspace: false},
+    reservation: false,
+    advancedOpen: false
+  };
+}
+const INPUT_A = defaultInput();
+const INPUT_B = (()=>{const i=defaultInput(); i.headroomPct=70; return i;})();
+let COMPARE = false;
+
+function requiredMemoryGB(inp){
+  const mem = inp.models.filter(m=>m.mode!=='directquery').map(m=>+m.sizeGB||0);
+  return mem.length ? Math.max(...mem) : 0;
+}
+function sumImportLikeGB(inp){
+  return inp.models.filter(m=>m.mode!=='directquery').reduce((s,m)=>s+(+m.sizeGB||0),0);
+}
+function recommendSku(inp){
+  const reqMem = requiredMemoryGB(inp);
+  const headroom = inp.headroomPct/100;
+  const minSkuByFeature = (inp.features.privateLinks || inp.features.trustedWorkspace) ? F64_IDX : 0;
+  const reasons = [], warnings = [];
+
+  let pick = -1;
+  for (let i = 0; i < CAPS.length; i++){
+    const pbi = M[CAPS[i].id].pbi_gb;
+    const usable = pbi * headroom;
+    if (i < minSkuByFeature) continue;
+    if (usable >= reqMem){ pick = i; break; }
+  }
+  if (pick === -1){
+    const topUsable = M.F2048.pbi_gb * headroom;
+    warnings.push(`Largest Import/DirectLake model is ${reqMem.toFixed(1)} GB; even F2048 only offers ${topUsable.toFixed(1)} GB usable at ${inp.headroomPct}% headroom. Consider DirectQuery, aggregations, or partitioning the model.`);
+    pick = CAPS.length - 1;
+  }
+  if (reqMem > 0){
+    const usable = M[CAPS[pick].id].pbi_gb * headroom;
+    reasons.push(`Largest Import/DirectLake model is <b>${reqMem.toFixed(1)} GB</b>; needs ≥${(reqMem).toFixed(1)} GB usable. <b>${CAPS[pick].id}</b> offers ${M[CAPS[pick].id].pbi_gb} GB × ${inp.headroomPct}% = <b>${usable.toFixed(1)} GB usable</b>.`);
+  } else if (minSkuByFeature > 0){
+    reasons.push(`No semantic models entered; SKU is gated by feature requirement (Private Links / Trusted Workspace forces ≥ <b>${CAPS[minSkuByFeature].id}</b>).`);
+  } else {
+    reasons.push(`No semantic models entered and no F64+ feature requirements; smallest SKU (<b>${CAPS[0].id}</b>) selected.`);
+  }
+  const totalImport = sumImportLikeGB(inp);
+  if (reqMem > 0 && totalImport > M[CAPS[pick].id].pbi_gb){
+    warnings.push(`Sum of Import/DirectLake models = ${totalImport.toFixed(1)} GB exceeds ${CAPS[pick].id}'s ${M[CAPS[pick].id].pbi_gb} GB ceiling. Each model fits individually but co-residency will cause eviction thrash. Consider a larger SKU or workspace separation.`);
+  }
+  if (minSkuByFeature > 0 && pick === minSkuByFeature && reqMem === 0){
+    // already covered above
+  } else if (minSkuByFeature > 0){
+    reasons.push(`Feature requirement (Private Links / Trusted Workspace) enforces ≥ <b>${CAPS[minSkuByFeature].id}</b>.`);
+  }
+  return {idx: pick, reasons, warnings};
+}
+function oneLakeStorageGB(inp){
+  const a = +inp.onelake.activeGB || 0;
+  const d = +inp.onelake.retentionDays || 7;
+  const c = +inp.onelake.churnPctPerDay || 0;
+  return a * (1 + (c/100) * d);
+}
+function costBreakdown(inp, skuIdx){
+  const cap = CAPS[skuIdx];
+  const hr = inp.reservation ? inp.prices.cuHrReserved : inp.prices.cuHrPayg;
+  const fabric = hr * 730 * cap.cus;
+  const storedGB = oneLakeStorageGB(inp);
+  const onelake = storedGB * inp.prices.onelakePerGB;
+  const viewerLicenseCost = (skuIdx < F64_IDX) ? (+inp.users.viewers||0) * inp.prices.proPerUser : 0;
+  const authorLicenseCost = (+inp.users.authors||0) * inp.prices.proPerUser;
+  const ppuLicenseCost = (+inp.users.ppu||0) * inp.prices.ppuPerUser;
+  const licenses = viewerLicenseCost + authorLicenseCost + ppuLicenseCost;
+  const viewerSavings = (skuIdx >= F64_IDX) ? (+inp.users.viewers||0) * inp.prices.proPerUser : 0;
+  const total = fabric + onelake + licenses;
+  return {fabric, onelake, licenses, viewerLicenseCost, authorLicenseCost, ppuLicenseCost, viewerSavings, storedGB, total};
+}
+function costCliffHint(inp, skuIdx){
+  const F128_IDX = CAPS.findIndex(c => c.id === 'F128');
+  if (skuIdx < F128_IDX) return null;
+  const downIdx = skuIdx - 1;
+  if (downIdx < F64_IDX) return null;
+  const downPbi = M[CAPS[downIdx].id].pbi_gb;
+  const trimGB = downPbi * (inp.headroomPct/100);
+  const cur = costBreakdown(inp, skuIdx);
+  const fakeInp = JSON.parse(JSON.stringify(inp));
+  fakeInp.models = fakeInp.models.map(m => m.mode==='directquery' ? m : ({...m, sizeGB: Math.min(+m.sizeGB||0, trimGB)}));
+  const cheaper = costBreakdown(fakeInp, downIdx);
+  const saves = cur.total - cheaper.total;
+  if (saves <= 0) return null;
+  return {downId: CAPS[downIdx].id, trimGB, saves, currentTotal: cur.total};
+}
+
+function buildInputPanel(scen){
+  const inp = scen === 'A' ? INPUT_A : INPUT_B;
+  const panel = document.querySelector(`[data-panel="${scen}"]`);
+  const modelsRows = inp.models.map((m,i)=>`
+    <tr>
+      <td><input type="text" data-field="modelName" data-idx="${i}" value="${esc(m.name)}" placeholder="Model name"></td>
+      <td><input type="number" data-field="modelSize" data-idx="${i}" value="${m.sizeGB}" min="0" step="0.5"></td>
+      <td>
+        <select data-field="modelMode" data-idx="${i}">
+          <option value="import"${m.mode==='import'?' selected':''}>Import</option>
+          <option value="directlake"${m.mode==='directlake'?' selected':''}>DirectLake</option>
+          <option value="directquery"${m.mode==='directquery'?' selected':''}>DirectQuery</option>
+        </select>
+      </td>
+      <td><button class="btn-icon" data-field="removeModel" data-idx="${i}" aria-label="Remove model">✕</button></td>
+    </tr>`).join('');
+
+  panel.innerHTML = `
+    <div class="in-section">
+      <h4>📊 Power BI semantic models</h4>
+      <table class="models-table">
+        <thead><tr><th>Name</th><th style="width:80px">Size (GB)</th><th style="width:110px">Mode</th><th style="width:30px"></th></tr></thead>
+        <tbody>${modelsRows || '<tr><td colspan="4" style="color:var(--text-sub);font-style:italic;padding:6px 0">No models — recommendation will be feature-driven only</td></tr>'}</tbody>
+      </table>
+      <button class="btn-add" data-field="addModel">+ Add model</button>
+      <div class="slider-row" style="margin-top:10px">
+        <label data-tooltip="Only 50–70% of PBI memory is usable due to refresh overhead — refreshes need ~2× the model footprint">Memory headroom</label>
+        <input type="range" min="30" max="90" step="5" data-field="headroomPct" value="${inp.headroomPct}">
+        <span class="val">${inp.headroomPct}%</span>
+      </div>
+    </div>
+
+    <div class="in-section">
+      <h4>👥 User groups &amp; licensing</h4>
+      <div class="in-row"><label data-tooltip="View-only consumers. Need a Pro license unless on F64+">PBI Viewers</label><input type="number" data-field="viewers" value="${inp.users.viewers}" min="0"></div>
+      <div class="in-row"><label data-tooltip="Build &amp; publish content. Always need Pro (or PPU)">Authors / devs (Pro)</label><input type="number" data-field="authors" value="${inp.users.authors}" min="0"></div>
+      <div class="in-row"><label data-tooltip="Users on Premium Per User licenses (large models, AI, deployment pipelines)">PPU users</label><input type="number" data-field="ppu" value="${inp.users.ppu}" min="0"></div>
+      <div class="in-row checkbox"><label><input type="checkbox" data-field="reservation"${inp.reservation?' checked':''}> 1-Yr Reservation pricing (~41% off PAYG)</label></div>
+    </div>
+
+    <div class="in-section">
+      <h4>☁️ OneLake storage</h4>
+      <div class="in-row"><label>Active data</label><input type="number" data-field="activeGB" value="${inp.onelake.activeGB}" min="0" step="10"><span class="unit">GB</span></div>
+      <div class="in-row"><label data-tooltip="Soft-deleted/overwritten data is retained for at least 7 days (Fabric minimum)">Retention</label><input type="number" data-field="retentionDays" value="${inp.onelake.retentionDays}" min="7" step="1"><span class="unit">days</span></div>
+      <div class="advanced-toggle${inp.advancedOpen?' open':''}" data-field="toggleAdvanced">Advanced</div>
+      <div class="advanced-body${inp.advancedOpen?' open':''}">
+        <div class="in-row"><label data-tooltip="% of active data overwritten/deleted per day. Historical versions stay billable for the retention window.">Churn / day</label><input type="number" data-field="churnPctPerDay" value="${inp.onelake.churnPctPerDay}" min="0" step="0.5"><span class="unit">%</span></div>
+        <div class="in-row"><label>OneLake price</label><input type="number" data-field="onelakePerGB" value="${inp.prices.onelakePerGB}" min="0" step="0.001"><span class="unit">€/GB</span></div>
+      </div>
+    </div>
+
+    <div class="in-section">
+      <h4>🔐 Feature requirements &amp; prices</h4>
+      <div class="in-row checkbox"><label><input type="checkbox" data-field="privateLinks"${inp.features.privateLinks?' checked':''}> Private Links (forces F64+)</label></div>
+      <div class="in-row checkbox"><label><input type="checkbox" data-field="trustedWorkspace"${inp.features.trustedWorkspace?' checked':''}> Trusted Workspace Access (forces F64+)</label></div>
+      <div class="in-row"><label>Pro license</label><input type="number" data-field="proPerUser" value="${inp.prices.proPerUser}" min="0" step="0.10"><span class="unit">€/user/mo</span></div>
+      <div class="in-row"><label>PPU license</label><input type="number" data-field="ppuPerUser" value="${inp.prices.ppuPerUser}" min="0" step="0.10"><span class="unit">€/user/mo</span></div>
+      <div class="in-row"><label>F CU rate (PAYG)</label><input type="number" data-field="cuHrPayg" value="${inp.prices.cuHrPayg}" min="0" step="0.001"><span class="unit">€/CU/hr</span></div>
+      <div class="in-row"><label>F CU rate (1-Yr)</label><input type="number" data-field="cuHrReserved" value="${inp.prices.cuHrReserved}" min="0" step="0.001"><span class="unit">€/CU/hr</span></div>
+    </div>
+  `;
+}
+
+function renderRecommendation(scen){
+  const inp = scen === 'A' ? INPUT_A : INPUT_B;
+  const target = document.getElementById('rec' + scen);
+  const rec = recommendSku(inp);
+  const cap = CAPS[rec.idx];
+  const cb = costBreakdown(inp, rec.idx);
+  const cliff = costCliffHint(inp, rec.idx);
+
+  const reasonsHtml = rec.reasons.map(r=>`<li>${r}</li>`).join('');
+  const warnsHtml = rec.warnings.map(w=>`<div class="callout err"><span class="ico">⛔</span><div><b>Warning:</b> ${w}</div></div>`).join('');
+
+  let savingsHtml = '';
+  if (cb.viewerSavings > 0 && (+inp.users.viewers||0) > 0){
+    const memDriven = (() => {
+      const altInp = JSON.parse(JSON.stringify(inp));
+      altInp.features.privateLinks = false;
+      altInp.features.trustedWorkspace = false;
+      return recommendSku(altInp).idx;
+    })();
+    const userHasChoice = memDriven < F64_IDX;
+    if (userHasChoice){
+      const subIdx = F64_IDX - 1;
+      const altInp = JSON.parse(JSON.stringify(inp));
+      altInp.features.privateLinks = false;
+      altInp.features.trustedWorkspace = false;
+      const altCost = costBreakdown(altInp, Math.max(subIdx, memDriven)).total;
+      const trulyCheaper = cb.total < altCost;
+      if (trulyCheaper){
+        savingsHtml = `<div class="callout ok"><span class="ico">💰</span><div><b>F64+ pays off here:</b> ${cap.id} lets ${inp.users.viewers} viewers consume PBI for free — saving <b>${eur(cb.viewerSavings)}/mo</b> on viewer seats. Net of higher SKU cost, ${cap.id} (${eur(cb.total)}/mo) beats ${CAPS[Math.max(subIdx,memDriven)].id} + ${inp.users.viewers} Pro seats (${eur(altCost)}/mo).</div></div>`;
+      } else {
+        savingsHtml = `<div class="callout warn"><span class="ico">⚖️</span><div><b>F64+ free-viewer benefit not worth it yet:</b> ${cap.id} saves <b>${eur(cb.viewerSavings)}/mo</b> on viewer licenses but costs more overall than ${CAPS[Math.max(subIdx,memDriven)].id} + Pro viewer seats (${eur(altCost)}/mo). You'd need more viewers — or other F64+ features — to justify it.</div></div>`;
+      }
+    } else {
+      savingsHtml = `<div class="callout ok"><span class="ico">💰</span><div><b>Free viewers included:</b> ${cap.id} (F64+) is already required for your workload, and as a bonus your ${inp.users.viewers} viewers consume PBI without Pro licenses — worth ~<b>${eur(cb.viewerSavings)}/mo</b> in avoided seats.</div></div>`;
+    }
+  } else if (rec.idx < F64_IDX && (+inp.users.viewers||0) >= 50){
+    const proSeatCost = (+inp.users.viewers||0) * inp.prices.proPerUser;
+    savingsHtml = `<div class="callout warn"><span class="ico">💡</span><div><b>License pressure:</b> ${inp.users.viewers} viewers cost <b>${eur(proSeatCost)}/mo</b> in Pro licenses on ${cap.id}. F64+ would let viewers consume for free. Compare totals below.</div></div>`;
+  }
+
+  let cliffHtml = '';
+  if (cliff){
+    cliffHtml = `<div class="cliff-banner">📉 <b>Cost cliff:</b> ${cap.id} costs <b>${eur(cb.total)}/mo</b>. Trimming the largest Import/DirectLake model below <b>${cliff.trimGB.toFixed(1)} GB</b> would drop you to <b>${cliff.downId}</b> and save <b>~${eur(cliff.saves)}/mo</b>. Consider aggregations, incremental refresh, or moving cold partitions to DirectQuery.</div>`;
+  }
+
+  const storedGB = cb.storedGB;
+  target.innerHTML = `
+    <div class="rec-card">
+      <div class="rec-head">
+        <div>
+          <div class="rec-sku">${cap.id}</div>
+          <div class="rec-tier">${cap.tier} · Smallest fitting SKU</div>
+        </div>
+        <div class="rec-total">
+          <div class="v">${eur(cb.total)}</div>
+          <div class="l">Total / month · ${inp.reservation?'1-Yr Reserved':'PAYG'}</div>
+        </div>
+      </div>
+      <div class="cost-grid">
+        <div class="cost-cell">
+          <div class="l">Fabric F SKU</div>
+          <div class="v">${eur(cb.fabric)}</div>
+          <div class="s">${cap.cus} CU × ${inp.reservation?'€'+inp.prices.cuHrReserved:'€'+inp.prices.cuHrPayg}/hr × 730h</div>
+        </div>
+        <div class="cost-cell">
+          <div class="l">OneLake storage</div>
+          <div class="v">${eur2(cb.onelake)}</div>
+          <div class="s">${storedGB.toFixed(0)} GB × €${inp.prices.onelakePerGB}/GB${(+inp.onelake.churnPctPerDay||0)>0?` (incl. ${inp.onelake.churnPctPerDay}%/d × ${inp.onelake.retentionDays}d retention)`:''}</div>
+        </div>
+        <div class="cost-cell">
+          <div class="l">Licenses</div>
+          <div class="v">${eur(cb.licenses)}</div>
+          <div class="s">${rec.idx < F64_IDX ? `${inp.users.viewers||0}V+${inp.users.authors||0}A Pro` : `${inp.users.authors||0} Pro · viewers free`}${(+inp.users.ppu||0)>0?` · ${inp.users.ppu} PPU`:''}</div>
+        </div>
+        <div class="cost-cell total">
+          <div class="l">Monthly total</div>
+          <div class="v">${eur(cb.total)}</div>
+          <div class="s">Fabric + OneLake + Licenses</div>
+        </div>
+      </div>
+      <div class="reasons">
+        <b>Why ${cap.id}?</b>
+        <ul>${reasonsHtml}</ul>
+      </div>
+      ${savingsHtml}
+      ${cliffHtml}
+      ${warnsHtml}
+    </div>
+  `;
+}
+
+function renderDetails(){
+  const inp = INPUT_A;
+  const rec = recommendSku(inp);
+  const cap = CAPS[rec.idx], m = M[cap.id];
+  const body = document.getElementById('detailsBody');
+
+  const pills = PG.map(f => `<span class="g-pill ${rec.idx >= f.gate ? 'g-on' : 'g-off'}">${rec.idx >= f.gate ? '✓' : '✗'} ${f.name}</span>`).join('');
+  const secItems = GOV.map(f => {
+    const on = rec.idx >= f.gate;
+    return `<div class="sec-item ${on?'si-on':'si-off'}" data-tooltip="${f.desc}">${on?f.icon:'🔒'} ${f.name}${!on?` (${CAPS[f.gate].id}+)`:''}</div>`;
+  }).join('');
+  const wlCells = WL.map(w => {
+    const val = w.mFn(m, cap);
+    return `<div class="wb ${w.cls}"><span class="ic">${w.ic}</span><span class="nm">${w.nm}</span><span class="wb-big">${val}</span><span class="wb-lbl">${w.ml.replace('\n','<br>')}</span></div>`;
+  }).join('');
+
+  body.innerHTML = `
+    <div style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:12px;align-items:center">
+      <div><b>Recommended SKU (Scenario A):</b> ${cap.id} · ${cap.cus} CU · ${m.spark} Spark vCores · ${m.pbi_gb} GB PBI model memory</div>
+    </div>
+    <div class="gate-pills">${pills}</div>
+    <h4 style="font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--text-sec);margin:14px 0 6px">Workloads at ${cap.id}</h4>
+    <div class="wl-grid">${wlCells}</div>
+    <h4 style="font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--text-sec);margin:14px 0 6px">Security &amp; governance</h4>
+    <div class="sec-items">${secItems}</div>
+  `;
+}
+
+function recompute(){
+  buildInputPanel('A');
+  if (COMPARE) buildInputPanel('B');
+  renderRecommendation('A');
+  if (COMPARE) renderRecommendation('B');
+  renderDetails();
+  document.getElementById('headA').textContent = COMPARE ? 'Scenario A' : 'Your scenario';
+}
+
+function updateField(scen, field, idx, value, isCheckbox){
+  const inp = scen === 'A' ? INPUT_A : INPUT_B;
+  switch(field){
+    case 'addModel':
+      inp.models.push({name:'New model', sizeGB:5, mode:'import'});
+      return;
+    case 'removeModel':
+      inp.models.splice(+idx, 1);
+      return;
+    case 'modelName':
+      inp.models[+idx].name = value; return;
+    case 'modelSize':
+      inp.models[+idx].sizeGB = +value; return;
+    case 'modelMode':
+      inp.models[+idx].mode = value; return;
+    case 'headroomPct':
+      inp.headroomPct = +value; return;
+    case 'activeGB':
+      inp.onelake.activeGB = +value; return;
+    case 'retentionDays':
+      inp.onelake.retentionDays = +value; return;
+    case 'churnPctPerDay':
+      inp.onelake.churnPctPerDay = +value; return;
+    case 'viewers':
+      inp.users.viewers = +value; return;
+    case 'authors':
+      inp.users.authors = +value; return;
+    case 'ppu':
+      inp.users.ppu = +value; return;
+    case 'proPerUser':
+      inp.prices.proPerUser = +value; return;
+    case 'ppuPerUser':
+      inp.prices.ppuPerUser = +value; return;
+    case 'onelakePerGB':
+      inp.prices.onelakePerGB = +value; return;
+    case 'cuHrPayg':
+      inp.prices.cuHrPayg = +value; return;
+    case 'cuHrReserved':
+      inp.prices.cuHrReserved = +value; return;
+    case 'reservation':
+      inp.reservation = isCheckbox; return;
+    case 'privateLinks':
+      inp.features.privateLinks = isCheckbox; return;
+    case 'trustedWorkspace':
+      inp.features.trustedWorkspace = isCheckbox; return;
+    case 'toggleAdvanced':
+      inp.advancedOpen = !inp.advancedOpen; return;
+  }
+}
+
+function handleEvent(e){
+  const t = e.target;
+  const scenEl = t.closest('[data-panel]');
+  if (!scenEl) return;
+  const scen = scenEl.dataset.panel;
+  const field = t.dataset.field;
+  if (!field) return;
+
+  if (field === 'addModel' || field === 'removeModel' || field === 'toggleAdvanced'){
+    if (e.type !== 'click') return;
+    updateField(scen, field, t.dataset.idx, null, false);
+    recompute();
+    return;
+  }
+  const isCheckbox = t.type === 'checkbox';
+  const value = isCheckbox ? t.checked : t.value;
+  updateField(scen, field, t.dataset.idx, value, isCheckbox);
+
+  if (t.type === 'range'){
+    const valSpan = t.parentElement.querySelector('.val');
+    if (valSpan) valSpan.textContent = t.value + '%';
+  }
+  renderRecommendation(scen);
+  if (field === 'headroomPct' || field === 'modelSize' || field === 'modelMode' ||
+      field === 'privateLinks' || field === 'trustedWorkspace') renderDetails();
+}
+
+function toggleCompare(){
+  COMPARE = document.getElementById('compToggle').checked;
+  document.getElementById('scenarios').classList.toggle('compare', COMPARE);
+  document.querySelector('[data-scen="B"]').style.display = COMPARE ? 'block' : 'none';
+  recompute();
+}
+
+document.getElementById('compToggle').addEventListener('change', toggleCompare);
+document.getElementById('scenarios').addEventListener('input', handleEvent);
+document.getElementById('scenarios').addEventListener('change', handleEvent);
+document.getElementById('scenarios').addEventListener('click', handleEvent);
+
+recompute();
+</script>
+</body>
+</html>
